@@ -1,0 +1,28 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+pubspec.lock
+coverage/
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Node
+node_modules/
+
+# Secrets / local env (never commit service-role keys)
+.env
+.env.*
+*.pem
+supabase/.temp/
+supabase/.branches/
+
+# Vercel
+.vercel/

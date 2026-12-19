@@ -1,0 +1,11 @@
+{
+  "name": "Lilia Store Manager",
+  "short_name": "Lilia Store",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#FAF5F5",
+  "theme_color": "#DC2626",
+  "description": "Lilia Store Management System — Store Manager Mobile App.",
+  "orientation": "portrait-primary",
+  "prefer_related_applications": false
+}

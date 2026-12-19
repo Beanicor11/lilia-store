@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — Lilia Store Owner Portal</title>
+  <script src="../js/theme-preference.js"></script>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="css/owner-theme.css" rel="stylesheet">
+</head>
+<body class="owner-body">
+
+<div id="loadingScreen">
+  <div class="spinner-border text-danger" role="status"></div>
+  <p class="small text-secondary mb-0">Loading Lilia Store dashboard…</p>
+</div>
+
+<div class="ax-app">
+  <aside class="ax-sidebar">
+    <div class="ax-brand">
+      <span class="ax-brand-badge">Owner Portal</span>
+      <p class="ax-brand-title">Lilia Store</p>
+      <p class="ax-brand-sub">Real-Time Store Management</p>
+    </div>
+    <nav class="ax-nav">
+      <div class="ax-nav-label">Overview</div>
+      <a href="dashboard.html"><span class="ax-nav-icon material-symbols-rounded">dashboard</span> Dashboard &amp; KPIs</a>
+      <a href="inventory.html"><span class="ax-nav-icon material-symbols-rounded">inventory_2</span> Inventory &amp; Bundles</a>
+      <a href="utang.html"><span class="ax-nav-icon material-symbols-rounded">receipt_long</span> Utang Directory</a>
+      <a href="reports.html"><span class="ax-nav-icon material-symbols-rounded">download</span> Reports (CSV / PDF)</a>
+    </nav>
+    <div class="ax-sidebar-foot">Lilia Store Management System</div>
+  </aside>
+
+  <div class="ax-main">
+    <header class="ax-topbar">
+      <div class="ax-topbar-left">
+        <button type="button" class="ax-menu-toggle" id="axMenuToggle" aria-label="Menu">
+          <span class="material-symbols-rounded">menu</span>
+        </button>
+        <div>
+          <div class="ax-breadcrumb">Store Owner Console</div>
+          <h1 class="ax-page-title">Dashboard &amp; KPIs</h1>
+        </div>
+      </div>
+      <div class="ax-topbar-right">
+        <span class="ax-live-pill"><span class="ax-live-dot"></span> Live Sync</span>
+        <span class="ax-user-chip" id="axUserName" hidden></span>
+        <button type="button" class="ax-btn-icon" onclick="toggleStoreTheme()" title="Toggle Theme">Theme</button>
+        <button type="button" class="ax-btn-logout" onclick="ownerLogout()">Sign out</button>
+      </div>
+    </header>
+
+    <main class="ax-content">
+      <div class="ax-stat-strip">
+        <div class="ax-stat-item is-primary">
+          <div class="ax-stat-lbl">Today's Total Overall Sales</div>
+          <div class="ax-stat-num" id="kpiTotalSales">₱0.00</div>
+          <div class="ax-stat-hint" id="kpiTodayDate">—</div>
+        </div>
+        <div class="ax-stat-item">
+          <div class="ax-stat-lbl">Ice Cream Container Sales</div>
+          <div class="ax-stat-num" id="kpiIceCreamContainer">₱0.00</div>
+          <div class="ax-stat-hint">Today</div>
+        </div>
+        <div class="ax-stat-item">
+          <div class="ax-stat-lbl">Aice Ice Cream Sales</div>
+          <div class="ax-stat-num" id="kpiAiceSales">₱0.00</div>
+          <div class="ax-stat-hint">Today</div>
+        </div>
+        <div class="ax-stat-item">
+          <div class="ax-stat-lbl">General Tindahan Sales</div>
+          <div class="ax-stat-num" id="kpiTindahanSales">₱0.00</div>
+          <div class="ax-stat-hint">Today</div>
+        </div>
+      </div>
+
+      <div class="store-grid-2">
+        <section class="store-card">
+          <div class="store-card-head">
+            <h2 class="store-card-title">Sales Trend (Last 7 Days)</h2>
+          </div>
+          <div style="height: 290px;">
+            <canvas id="salesTrendChart"></canvas>
+          </div>
+        </section>
+
+        <section class="store-card">
+          <div class="store-card-head">
+            <h2 class="store-card-title">Today's Category Breakdown</h2>
+          </div>
+          <div style="height: 290px;">
+            <canvas id="categoryMixChart"></canvas>
+          </div>
+        </section>
+      </div>
+
+      <div class="store-grid-2">
+        <section class="store-card">
+          <div class="store-card-head">
+            <h2 class="store-card-title">Expiration Alerts (Expired or ≤ 14 Days)</h2>
+            <span class="store-badge store-badge-warning" id="expAlertCount">0 alerts</span>
+          </div>
+          <div class="store-table-wrap">
+            <table class="store-table">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Category</th>
+                  <th>Expiration Date</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="expirationAlertsBody">
+                <tr><td colspan="4" class="text-secondary">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="store-card">
+          <div class="store-card-head">
+            <h2 class="store-card-title">Low-Stock Alerts</h2>
+            <span class="store-badge store-badge-danger" id="lowStockCount">0 alerts</span>
+          </div>
+          <div class="store-table-wrap">
+            <table class="store-table">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Stock</th>
+                  <th>Threshold</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="lowStockAlertsBody">
+                <tr><td colspan="4" class="text-secondary">Loading…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="../js/supabase-client.js"></script>
+<script src="js/owner-shell.js"></script>
+<script>
+  (async function () {
+    var sessionInfo = await window.requireOwnerSession();
+    if (!sessionInfo) return;
+    setOwnerUserName(sessionInfo.profile.full_name || sessionInfo.profile.email);
+
+    var trendChart = null;
+    var mixChart = null;
+
+    function localIsoDate(date) {
+      var y = date.getFullYear();
+      var m = String(date.getMonth() + 1).padStart(2, '0');
+      var d = String(date.getDate()).padStart(2, '0');
+      return y + '-' + m + '-' + d;
+    }
+
+    async function loadDashboard() {
+      var today = new Date();
+      var todayIso = localIsoDate(today);
+      document.getElementById('kpiTodayDate').textContent = window.formatDate(today);
+
+      var sevenDaysAgo = new Date(today);
+      sevenDaysAgo.setDate(today.getDate() - 6);
+      var startIso = localIsoDate(sevenDaysAgo);
+
+      var [salesRes, productsRes] = await Promise.all([
+        window.liliaSupabase
+          .from('daily_sales')
+          .select('*')
+          .gte('sale_date', startIso)
+          .order('sale_date', { ascending: true }),
+        window.liliaSupabase
+          .from('products')
+          .select('*')
+          .eq('active', true)
+          .order('name', { ascending: true }),
+      ]);
+
+      var sales = salesRes.data || [];
+      var products = productsRes.data || [];
+
+      var todaySales = sales.filter(function (s) { return s.sale_date === todayIso; });
+      function sumCat(list, cat) {
+        return list.filter(function (s) { return s.category === cat; })
+          .reduce(function (acc, s) { return acc + Number(s.amount || 0); }, 0);
+      }
+
+      var icc = sumCat(todaySales, 'Ice Cream Container');
+      var aice = sumCat(todaySales, 'Aice Ice Cream');
+      var tindahan = sumCat(todaySales, 'General Tindahan');
+      var overall = icc + aice + tindahan;
+
+      document.getElementById('kpiTotalSales').textContent = window.formatPeso(overall);
+      document.getElementById('kpiIceCreamContainer').textContent = window.formatPeso(icc);
+      document.getElementById('kpiAiceSales').textContent = window.formatPeso(aice);
+      document.getElementById('kpiTindahanSales').textContent = window.formatPeso(tindahan);
+
+      renderCharts(sales, today, icc, aice, tindahan);
+      renderAlerts(products, today);
+      finishPageLoading();
+    }
+
+    function renderCharts(sales, today, icc, aice, tindahan) {
+      var labels = [];
+      var dayKeys = [];
+      for (var i = 6; i >= 0; i--) {
+        var d = new Date(today);
+        d.setDate(today.getDate() - i);
+        dayKeys.push(localIsoDate(d));
+        labels.push(d.toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }));
+      }
+
+      function seriesFor(cat) {
+        return dayKeys.map(function (key) {
+          return sales
+            .filter(function (s) { return s.sale_date === key && s.category === cat; })
+            .reduce(function (acc, s) { return acc + Number(s.amount || 0); }, 0);
+        });
+      }
+
+      var trendCtx = document.getElementById('salesTrendChart').getContext('2d');
+      if (trendChart) trendChart.destroy();
+      trendChart = new Chart(trendCtx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [
+            { label: 'Ice Cream Container', data: seriesFor('Ice Cream Container'), backgroundColor: '#dc2626', borderRadius: 6 },
+            { label: 'Aice Ice Cream', data: seriesFor('Aice Ice Cream'), backgroundColor: '#f59e0b', borderRadius: 6 },
+            { label: 'General Tindahan', data: seriesFor('General Tindahan'), backgroundColor: '#0284c7', borderRadius: 6 },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } },
+        },
+      });
+
+      var mixCtx = document.getElementById('categoryMixChart').getContext('2d');
+      if (mixChart) mixChart.destroy();
+      mixChart = new Chart(mixCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Ice Cream Container', 'Aice Ice Cream', 'General Tindahan'],
+          datasets: [{
+            data: [icc, aice, tindahan],
+            backgroundColor: ['#dc2626', '#f59e0b', '#0284c7'],
+          }],
+        },
+        options: { responsive: true, maintainAspectRatio: false },
+      });
+    }
+
+    function renderAlerts(products, today) {
+      var todayMid = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      var expAlerts = products.filter(function (p) {
+        if (!p.expiration_date) return false;
+        var exp = new Date(p.expiration_date + 'T00:00:00');
+        var diffDays = Math.ceil((exp - todayMid) / 86400000);
+        p._diffDays = diffDays;
+        return diffDays <= 14;
+      }).sort(function (a, b) { return a._diffDays - b._diffDays; });
+
+      document.getElementById('expAlertCount').textContent = expAlerts.length + ' alerts';
+      var expBody = document.getElementById('expirationAlertsBody');
+      expBody.innerHTML = expAlerts.length === 0
+        ? '<tr><td colspan="4" class="text-secondary">No products nearing expiration.</td></tr>'
+        : expAlerts.map(function (p) {
+            var badge = p._diffDays < 0
+              ? '<span class="store-badge store-badge-danger">Expired</span>'
+              : '<span class="store-badge store-badge-warning">' + p._diffDays + 'd left</span>';
+            return '<tr>' +
+              '<td class="fw-semibold">' + window.escapeHtml(p.name) + '</td>' +
+              '<td>' + window.escapeHtml(p.category) + '</td>' +
+              '<td>' + window.formatDate(p.expiration_date) + '</td>' +
+              '<td>' + badge + '</td>' +
+            '</tr>';
+          }).join('');
+
+      var lowAlerts = products.filter(function (p) {
+        return Number(p.stock_quantity) <= Number(p.low_stock_threshold);
+      }).sort(function (a, b) { return a.stock_quantity - b.stock_quantity; });
+
+      document.getElementById('lowStockCount').textContent = lowAlerts.length + ' alerts';
+      var lowBody = document.getElementById('lowStockAlertsBody');
+      lowBody.innerHTML = lowAlerts.length === 0
+        ? '<tr><td colspan="4" class="text-secondary">All inventory items are well stocked.</td></tr>'
+        : lowAlerts.map(function (p) {
+            var out = Number(p.stock_quantity) === 0;
+            var badge = out
+              ? '<span class="store-badge store-badge-danger">Out of Stock</span>'
+              : '<span class="store-badge store-badge-warning">Low Stock</span>';
+            return '<tr>' +
+              '<td class="fw-semibold">' + window.escapeHtml(p.name) + '</td>' +
+              '<td class="fw-bold">' + p.stock_quantity + '</td>' +
+              '<td>' + p.low_stock_threshold + '</td>' +
+              '<td>' + badge + '</td>' +
+            '</tr>';
+          }).join('');
+    }
+
+    await loadDashboard();
+    window.subscribeStoreRealtime(['daily_sales', 'products'], loadDashboard);
+  })();
+</script>
+</body>
+</html>

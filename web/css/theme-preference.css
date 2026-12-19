@@ -1,0 +1,12 @@
+:root[data-theme="dark"] {
+  --brand-bg: #140d0e;
+  --brand-surface: #1f1517;
+  --brand-surface-muted: #2b1c1f;
+  --brand-border: #3e272b;
+  --brand-text: #faf5f5;
+  --brand-muted: #d6c7c7;
+  --brand-success-soft: #052e16;
+  --brand-warning-soft: #451a03;
+  --brand-danger-soft: #450a0a;
+  --brand-info-soft: #082f49;
+}

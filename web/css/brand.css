@@ -1,0 +1,21 @@
+/* Lilia Store — Shared Brand Palette */
+:root {
+  --brand-primary: #dc2626;
+  --brand-primary-dark: #b91c1c;
+  --brand-primary-light: #ef4444;
+  --brand-primary-soft: #fecaca;
+  --brand-bg: #faf5f5;
+  --brand-surface: #ffffff;
+  --brand-surface-muted: #fef2f2;
+  --brand-border: #e7d5d5;
+  --brand-text: #1c1917;
+  --brand-muted: #78716c;
+  --brand-success: #16a34a;
+  --brand-success-soft: #ecfdf5;
+  --brand-warning: #d97706;
+  --brand-warning-soft: #fffbeb;
+  --brand-danger: #dc2626;
+  --brand-danger-soft: #fff1f2;
+  --brand-info: #0284c7;
+  --brand-info-soft: #f0f9ff;
+}
