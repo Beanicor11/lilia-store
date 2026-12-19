@@ -52,14 +52,14 @@ class AppPalette {
   );
 
   static const dark = AppPalette(
-    accent: Color(0xFFF87171),
-    scaffold: Color(0xFF140D0E),
-    surface: Color(0xFF1F1517),
-    surfaceMuted: Color(0xFF2B1C1F),
-    border: Color(0xFF3E272B),
-    text: Color(0xFFFAF5F5),
-    textMuted: Color(0xFFD6C7C7),
-    textHint: Color(0xFF9C8989),
+    accent: Color(0xFF60A5FA),
+    scaffold: Color(0xFF0B1120),
+    surface: Color(0xFF131C31),
+    surfaceMuted: Color(0xFF1E293B),
+    border: Color(0xFF2B3A55),
+    text: Color(0xFFF8FAFC),
+    textMuted: Color(0xFFCBD5E1),
+    textHint: Color(0xFF94A3B8),
     error: Color(0xFFFCA5A5),
     errorSoft: Color(0xFF450A0A),
     success: Color(0xFF4ADE80),

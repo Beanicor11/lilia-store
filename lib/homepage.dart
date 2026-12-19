@@ -42,11 +42,19 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.storefront_rounded, color: AppColors.primary, size: 24),
-            SizedBox(width: 10),
-            Text('Lilia Store'),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.asset(
+                'assets/branding/lilia_store_icon.png',
+                width: 28,
+                height: 28,
+                fit: BoxFit.contain,
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Text('Lilia Store'),
           ],
         ),
         actions: [

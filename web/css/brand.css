@@ -1,15 +1,15 @@
-/* Lilia Store — Shared Brand Palette */
+/* Lilia Store — Shared Royal Blue Brand Palette */
 :root {
-  --brand-primary: #dc2626;
-  --brand-primary-dark: #b91c1c;
-  --brand-primary-light: #ef4444;
-  --brand-primary-soft: #fecaca;
-  --brand-bg: #faf5f5;
+  --brand-primary: #1d4ed8;
+  --brand-primary-dark: #1e40af;
+  --brand-primary-light: #3b82f6;
+  --brand-primary-soft: #bfdbfe;
+  --brand-bg: #f5f8ff;
   --brand-surface: #ffffff;
-  --brand-surface-muted: #fef2f2;
-  --brand-border: #e7d5d5;
-  --brand-text: #1c1917;
-  --brand-muted: #78716c;
+  --brand-surface-muted: #eff6ff;
+  --brand-border: #d6e2f5;
+  --brand-text: #0f172a;
+  --brand-muted: #64748b;
   --brand-success: #16a34a;
   --brand-success-soft: #ecfdf5;
   --brand-warning: #d97706;
