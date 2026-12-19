@@ -1,6 +1,6 @@
 # Lilia Store Management System
 
-A real-time store management platform for **Lilia Store**, structured after the Security Agency Management System architecture: a **Flutter Mobile App** for the Store Manager, a **Static Web Portal** for the Store Owner, and a **shared Supabase (PostgreSQL + Auth + Realtime + RLS)** backend.
+A real-time store management platform for **Lilia Store**, a **Flutter Mobile App** for the Store Manager, a **Static Web Portal** for the Store Owner, and a **shared Supabase (PostgreSQL + Auth + Realtime + RLS)** backend.
 
 ## Architecture
 
