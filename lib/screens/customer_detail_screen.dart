@@ -373,6 +373,92 @@ class CustomerDetailScreen extends StatelessWidget {
     }
   }
 
+  void _showPaidBatchDialog(BuildContext context, _PaidBatch batch) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Paid on ${formatDateTimeShort(batch.paidAt)}'),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: StoreDataTable(
+              columns: const ['Date', 'Type', 'Items / Notes', 'Amount'],
+              numericColumns: const {3},
+              rows: [
+                for (final tx in batch.items)
+                  [
+                    Text(formatDateTimeShort(tx.transactionDate)),
+                    StoreStatusPill(
+                      label: tx.isCredit ? 'Utang' : 'Payment',
+                      foreground: tx.isCredit
+                          ? AppColors.error
+                          : AppColors.success,
+                      background: tx.isCredit
+                          ? AppColors.errorSoft
+                          : AppColors.successSoft,
+                    ),
+                    Text(
+                      tx.itemsDescription.isEmpty
+                          ? (tx.isCredit ? 'Utang entry' : 'Payment')
+                          : tx.itemsDescription,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      '${tx.isCredit ? '+' : '-'}${formatPeso(tx.amount)}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: tx.isCredit
+                            ? AppColors.error
+                            : AppColors.success,
+                      ),
+                    ),
+                  ],
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  _UtangCycles _splitCycles(List<UtangTransaction> txs) {
+    final ordered = [...txs]
+      ..sort((a, b) => a.transactionDate.compareTo(b.transactionDate));
+    final batches = <_PaidBatch>[];
+    final current = <UtangTransaction>[];
+    double running = 0.0;
+
+    for (final tx in ordered) {
+      current.add(tx);
+      running += tx.isCredit ? tx.amount : -tx.amount;
+      if (running <= 0.005) {
+        final totalPaid = current
+            .where((t) => t.isPayment)
+            .fold<double>(0, (s, t) => s + t.amount);
+        batches.add(
+          _PaidBatch(
+            paidAt: tx.transactionDate,
+            totalPaid: totalPaid,
+            items: current.reversed.toList(),
+          ),
+        );
+        current.clear();
+        running = 0.0;
+      }
+    }
+
+    return _UtangCycles(
+      active: current.reversed.toList(),
+      paidBatches: batches.reversed.toList(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -381,7 +467,11 @@ class CustomerDetailScreen extends StatelessWidget {
         stream: UtangService.instance.watchCustomerTransactions(customer.id),
         builder: (context, snapshot) {
           final txs = snapshot.data ?? [];
-          final runningBalance = txs.fold<double>(
+          final cycles = _splitCycles(txs);
+          final activeTxs = cycles.active;
+          final paidBatches = cycles.paidBatches;
+
+          final runningBalance = activeTxs.fold<double>(
             0,
             (sum, tx) => tx.isCredit ? sum + tx.amount : sum - tx.amount,
           );
@@ -461,18 +551,22 @@ class CustomerDetailScreen extends StatelessWidget {
               ),
               const SizedBox(height: 18),
               const Text(
-                'Transaction History',
+                'Active Utang',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 10),
               if (snapshot.connectionState == ConnectionState.waiting &&
                   !snapshot.hasData)
                 const StoreLoadingView(label: 'Loading transactions…')
-              else if (txs.isEmpty)
-                const StoreEmptyState(
-                  icon: Icons.history_rounded,
-                  title: 'No transactions yet',
-                  subtitle: 'Record an utang item or payment above.',
+              else if (activeTxs.isEmpty)
+                StoreEmptyState(
+                  icon: Icons.check_circle_outline_rounded,
+                  title: paidBatches.isNotEmpty
+                      ? 'All utang paid'
+                      : 'No active utang',
+                  subtitle: paidBatches.isNotEmpty
+                      ? 'Settled items were moved to Paid History below.'
+                      : 'Record an utang item above.',
                 )
               else
                 StoreSurfaceCard(
@@ -481,7 +575,7 @@ class CustomerDetailScreen extends StatelessWidget {
                     columns: const ['Date', 'Type', 'Items / Notes', 'Amount'],
                     numericColumns: const {3},
                     rows: [
-                      for (final tx in txs)
+                      for (final tx in activeTxs)
                         [
                           Text(formatDateTimeShort(tx.transactionDate)),
                           StoreStatusPill(
@@ -512,10 +606,65 @@ class CustomerDetailScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+              if (paidBatches.isNotEmpty) ...[
+                const SizedBox(height: 22),
+                const Text(
+                  'Paid History (Tap date to view items)',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 10),
+                StoreSurfaceCard(
+                  padding: EdgeInsets.zero,
+                  child: StoreDataTable(
+                    columns: const ['Date Paid', 'Items', 'Total Paid'],
+                    numericColumns: const {2},
+                    onRowTap: (i) =>
+                        _showPaidBatchDialog(context, paidBatches[i]),
+                    rows: [
+                      for (final batch in paidBatches)
+                        [
+                          Text(
+                            formatDateTimeShort(batch.paidAt),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          Text(
+                            '${batch.items.where((t) => t.isCredit).length} items',
+                          ),
+                          Text(
+                            formatPeso(batch.totalPaid),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.success,
+                            ),
+                          ),
+                        ],
+                    ],
+                  ),
+                ),
+              ],
             ],
           );
         },
       ),
     );
   }
+}
+
+class _PaidBatch {
+  const _PaidBatch({
+    required this.paidAt,
+    required this.totalPaid,
+    required this.items,
+  });
+
+  final DateTime paidAt;
+  final double totalPaid;
+  final List<UtangTransaction> items;
+}
+
+class _UtangCycles {
+  const _UtangCycles({required this.active, required this.paidBatches});
+
+  final List<UtangTransaction> active;
+  final List<_PaidBatch> paidBatches;
 }
