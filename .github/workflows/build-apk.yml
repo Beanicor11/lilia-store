@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -35,9 +38,12 @@ jobs:
       - name: Build release APK
         run: flutter build apk --release
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+      - name: Prepare APK file
+        run: cp build/app/outputs/flutter-apk/app-release.apk Lilia-Store-Manager.apk
+
+      - name: Publish direct APK to GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: lilia-store-manager-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
-          retention-days: 30
+          tag_name: latest
+          name: Lilia Store Manager APK (Latest)
+          files: Lilia-Store-Manager.apk
