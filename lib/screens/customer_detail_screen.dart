@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../models/customer.dart';
+import '../models/product.dart';
 import '../models/utang_transaction.dart';
+import '../services/inventory_service.dart';
 import '../services/utang_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/store_ui.dart';
@@ -21,110 +23,338 @@ class CustomerDetailScreen extends StatelessWidget {
   ) async {
     final amountCtrl = TextEditingController();
     final descCtrl = TextEditingController();
+    final itemSearchCtrl = TextEditingController();
     DateTime selectedDate = DateTime.now();
     final formKey = GlobalKey<FormState>();
+
+    final isCredit = type == UtangTransactionType.credit;
+    List<Product> products = const [];
+    if (isCredit) {
+      try {
+        products = await InventoryService.instance.fetchProducts();
+      } catch (_) {
+        products = const [];
+      }
+    }
+    if (!context.mounted) return;
+
+    final selectedQty = <String, int>{};
+    bool saving = false;
+
+    void syncFromSelection() {
+      double total = 0;
+      final parts = <String>[];
+      for (final p in products) {
+        final qty = selectedQty[p.id] ?? 0;
+        if (qty > 0) {
+          total += p.sellingPrice * qty;
+          parts.add('${qty}x ${p.name}');
+        }
+      }
+      if (parts.isNotEmpty) {
+        amountCtrl.text = total.toStringAsFixed(2);
+        descCtrl.text = parts.join(', ');
+      } else {
+        amountCtrl.clear();
+        descCtrl.clear();
+      }
+    }
 
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
-          title: Text(
-            type == UtangTransactionType.credit
-                ? 'Record Utang (Credit)'
-                : 'Record Payment / Settlement',
-          ),
-          content: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: amountCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Amount (₱) *',
-                    prefixText: '₱ ',
-                  ),
-                  validator: (v) {
-                    final parsed = double.tryParse(v ?? '');
-                    if (parsed == null || parsed <= 0) {
-                      return 'Enter a valid amount > 0';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: descCtrl,
-                  maxLines: 2,
-                  decoration: InputDecoration(
-                    labelText: type == UtangTransactionType.credit
-                        ? 'Items Taken *'
-                        : 'Payment Notes (e.g. Partial cash)',
-                  ),
-                  validator: (v) {
-                    if (type == UtangTransactionType.credit &&
-                        (v == null || v.trim().isEmpty)) {
-                      return 'List the utang items';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 12),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.calendar_today_rounded),
-                  title: const Text('Transaction Date'),
-                  subtitle: Text(formatDateShort(selectedDate)),
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: ctx,
-                      initialDate: selectedDate,
-                      firstDate: DateTime(2024),
-                      lastDate: DateTime.now().add(const Duration(days: 1)),
-                    );
-                    if (picked != null) {
-                      setModalState(() {
-                        selectedDate = DateTime(
-                          picked.year,
-                          picked.month,
-                          picked.day,
-                          selectedDate.hour,
-                          selectedDate.minute,
-                        );
-                      });
-                    }
-                  },
-                ),
-              ],
+        builder: (ctx, setModalState) {
+          final query = itemSearchCtrl.text.trim().toLowerCase();
+          final matchingProducts = products.where((p) {
+            if (query.isEmpty) return (selectedQty[p.id] ?? 0) > 0;
+            return p.name.toLowerCase().contains(query);
+          }).toList();
+
+          return AlertDialog(
+            title: Text(
+              isCredit ? 'Record Utang (Credit)' : 'Record Payment / Settlement',
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+            content: SizedBox(
+              width: 440,
+              child: SingleChildScrollView(
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (isCredit && products.isNotEmpty) ...[
+                        TextField(
+                          controller: itemSearchCtrl,
+                          onChanged: (_) => setModalState(() {}),
+                          decoration: InputDecoration(
+                            labelText: 'Search inventory item',
+                            hintText: 'Tap item to add amount automatically…',
+                            prefixIcon: const Icon(Icons.search_rounded),
+                            suffixIcon: query.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(Icons.clear_rounded),
+                                    onPressed: () {
+                                      itemSearchCtrl.clear();
+                                      setModalState(() {});
+                                    },
+                                  )
+                                : null,
+                          ),
+                        ),
+                        if (matchingProducts.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            constraints: const BoxConstraints(maxHeight: 170),
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: Theme.of(ctx).dividerColor,
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: ListView.separated(
+                              shrinkWrap: true,
+                              itemCount: matchingProducts.length,
+                              separatorBuilder: (_, _) =>
+                                  const Divider(height: 1),
+                              itemBuilder: (_, i) {
+                                final p = matchingProducts[i];
+                                final qty = selectedQty[p.id] ?? 0;
+                                return ListTile(
+                                  dense: true,
+                                  title: Text(
+                                    p.name,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    qty > 0
+                                        ? '${formatPeso(p.sellingPrice)} × $qty = ${formatPeso(p.sellingPrice * qty)} • Stock: ${p.stockQuantity}'
+                                        : '${formatPeso(p.sellingPrice)} • Stock: ${p.stockQuantity}',
+                                  ),
+                                  trailing: qty == 0
+                                      ? IconButton(
+                                          icon: const Icon(
+                                            Icons.add_circle_outline,
+                                            color: AppColors.primary,
+                                          ),
+                                          onPressed: () => setModalState(() {
+                                            selectedQty[p.id] = 1;
+                                            syncFromSelection();
+                                          }),
+                                        )
+                                      : Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            IconButton(
+                                              icon: const Icon(
+                                                Icons.remove_circle_outline,
+                                                size: 20,
+                                              ),
+                                              onPressed: () =>
+                                                  setModalState(() {
+                                                    if (qty <= 1) {
+                                                      selectedQty.remove(p.id);
+                                                    } else {
+                                                      selectedQty[p.id] =
+                                                          qty - 1;
+                                                    }
+                                                    syncFromSelection();
+                                                  }),
+                                            ),
+                                            Text(
+                                              '$qty',
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                            IconButton(
+                                              icon: const Icon(
+                                                Icons.add_circle_outline,
+                                                size: 20,
+                                                color: AppColors.primary,
+                                              ),
+                                              onPressed: () =>
+                                                  setModalState(() {
+                                                    selectedQty[p.id] = qty + 1;
+                                                    syncFromSelection();
+                                                  }),
+                                            ),
+                                          ],
+                                        ),
+                                  onTap: () => setModalState(() {
+                                    selectedQty[p.id] = qty + 1;
+                                    syncFromSelection();
+                                  }),
+                                );
+                              },
+                            ),
+                          ),
+                        ] else if (query.isNotEmpty) ...[
+                          const Padding(
+                            padding: EdgeInsets.only(top: 8),
+                            child: Text(
+                              'No matching items in inventory.',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                      ],
+                      TextFormField(
+                        controller: amountCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'Amount (₱) *',
+                          prefixText: '₱ ',
+                        ),
+                        validator: (v) {
+                          final parsed = double.tryParse(v ?? '');
+                          if (parsed == null || parsed <= 0) {
+                            return 'Enter a valid amount > 0';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: descCtrl,
+                        maxLines: 2,
+                        onChanged: isCredit
+                            ? (value) {
+                                final parsedQty = <String, int>{};
+                                double total = 0;
+                                final pattern = RegExp(
+                                  r'^\s*(\d+)\s*x\s+(.+?)\s*$',
+                                  caseSensitive: false,
+                                );
+                                for (final part in value.split(',')) {
+                                  final m = pattern.firstMatch(part);
+                                  if (m == null) continue;
+                                  final q = int.tryParse(m.group(1) ?? '') ?? 0;
+                                  final name = (m.group(2) ?? '').toLowerCase();
+                                  if (q <= 0 || name.isEmpty) continue;
+                                  for (final p in products) {
+                                    if (p.name.toLowerCase() == name) {
+                                      parsedQty[p.id] =
+                                          (parsedQty[p.id] ?? 0) + q;
+                                      total += p.sellingPrice * q;
+                                      break;
+                                    }
+                                  }
+                                }
+                                if (parsedQty.isNotEmpty) {
+                                  setModalState(() {
+                                    selectedQty
+                                      ..clear()
+                                      ..addAll(parsedQty);
+                                    amountCtrl.text = total.toStringAsFixed(2);
+                                  });
+                                }
+                              }
+                            : null,
+                        decoration: InputDecoration(
+                          labelText: isCredit
+                              ? 'Items Taken *'
+                              : 'Payment Notes (e.g. Partial cash)',
+                          helperText: isCredit
+                              ? 'Tap + / - above or type e.g. "3x itlog" to auto-compute amount & stock'
+                              : null,
+                        ),
+                        validator: (v) {
+                          if (isCredit && (v == null || v.trim().isEmpty)) {
+                            return 'List the utang items';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.calendar_today_rounded),
+                        title: const Text('Transaction Date'),
+                        subtitle: Text(formatDateShort(selectedDate)),
+                        onTap: () async {
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            initialDate: selectedDate,
+                            firstDate: DateTime(2024),
+                            lastDate: DateTime.now().add(
+                              const Duration(days: 1),
+                            ),
+                          );
+                          if (picked != null) {
+                            setModalState(() {
+                              selectedDate = DateTime(
+                                picked.year,
+                                picked.month,
+                                picked.day,
+                                selectedDate.hour,
+                                selectedDate.minute,
+                              );
+                            });
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-            FilledButton(
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                await UtangService.instance.recordTransaction(
-                  customerId: customer.id,
-                  type: type,
-                  amount: double.parse(amountCtrl.text.trim()),
-                  itemsDescription: descCtrl.text.trim().isEmpty
-                      ? 'Partial payment'
-                      : descCtrl.text.trim(),
-                  transactionDate: selectedDate,
-                  recordedByName: recordedByName,
-                );
-                if (ctx.mounted) Navigator.pop(ctx, true);
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
+            actions: [
+              TextButton(
+                onPressed: saving ? null : () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: saving
+                    ? null
+                    : () async {
+                        if (!formKey.currentState!.validate()) return;
+                        setModalState(() => saving = true);
+                        try {
+                          await UtangService.instance.recordTransaction(
+                            customerId: customer.id,
+                            type: type,
+                            amount: double.parse(amountCtrl.text.trim()),
+                            itemsDescription: descCtrl.text.trim().isEmpty
+                                ? 'Partial payment'
+                                : descCtrl.text.trim(),
+                            transactionDate: selectedDate,
+                            recordedByName: recordedByName,
+                          );
+
+                          if (isCredit && selectedQty.isNotEmpty) {
+                            for (final p in products) {
+                              final qty = selectedQty[p.id] ?? 0;
+                              if (qty > 0) {
+                                await InventoryService.instance.adjustStock(
+                                  product: p,
+                                  delta: -qty,
+                                  reason: 'utang',
+                                );
+                              }
+                            }
+                          }
+
+                          if (ctx.mounted) Navigator.pop(ctx, true);
+                        } catch (e) {
+                          if (ctx.mounted) {
+                            setModalState(() => saving = false);
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              SnackBar(content: Text('Failed to save: $e')),
+                            );
+                          }
+                        }
+                      },
+                child: Text(saving ? 'Saving…' : 'Save'),
+              ),
+            ],
+          );
+        },
       ),
     );
 
@@ -132,8 +362,10 @@ class CustomerDetailScreen extends StatelessWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            type == UtangTransactionType.credit
-                ? 'Utang recorded and balance updated.'
+            isCredit
+                ? (selectedQty.isNotEmpty
+                      ? 'Utang recorded and stock deducted from inventory.'
+                      : 'Utang recorded and balance updated.')
                 : 'Payment recorded and balance updated.',
           ),
         ),
@@ -243,60 +475,33 @@ class CustomerDetailScreen extends StatelessWidget {
                   subtitle: 'Record an utang item or payment above.',
                 )
               else
-                ...txs.map(
-                  (tx) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: StoreSurfaceCard(
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 18,
-                            backgroundColor: tx.isCredit
+                StoreSurfaceCard(
+                  padding: EdgeInsets.zero,
+                  child: StoreDataTable(
+                    columns: const ['Date', 'Type', 'Items / Notes', 'Amount'],
+                    numericColumns: const {3},
+                    rows: [
+                      for (final tx in txs)
+                        [
+                          Text(formatDateTimeShort(tx.transactionDate)),
+                          StoreStatusPill(
+                            label: tx.isCredit ? 'Utang' : 'Payment',
+                            foreground: tx.isCredit
+                                ? AppColors.error
+                                : AppColors.success,
+                            background: tx.isCredit
                                 ? AppColors.errorSoft
                                 : AppColors.successSoft,
-                            child: Icon(
-                              tx.isCredit
-                                  ? Icons.arrow_upward_rounded
-                                  : Icons.arrow_downward_rounded,
-                              size: 18,
-                              color: tx.isCredit
-                                  ? AppColors.error
-                                  : AppColors.success,
-                            ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  tx.itemsDescription.isEmpty
-                                      ? (tx.isCredit
-                                            ? 'Utang entry'
-                                            : 'Payment')
-                                      : tx.itemsDescription,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  formatDateTimeShort(tx.transactionDate),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
+                          Text(
+                            tx.itemsDescription.isEmpty
+                                ? (tx.isCredit ? 'Utang entry' : 'Payment')
+                                : tx.itemsDescription,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                           Text(
                             '${tx.isCredit ? '+' : '-'}${formatPeso(tx.amount)}',
                             style: TextStyle(
-                              fontSize: 15,
                               fontWeight: FontWeight.w800,
                               color: tx.isCredit
                                   ? AppColors.error
@@ -304,8 +509,7 @@ class CustomerDetailScreen extends StatelessWidget {
                             ),
                           ),
                         ],
-                      ),
-                    ),
+                    ],
                   ),
                 ),
             ],

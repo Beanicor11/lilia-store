@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import '../models/daily_sale.dart';
+import 'package:intl/intl.dart';
 import '../models/product.dart';
-import '../services/sales_service.dart';
+import '../models/product_sale.dart';
+import '../services/product_sales_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/store_ui.dart';
 
@@ -14,157 +15,205 @@ class SalesScreen extends StatefulWidget {
   State<SalesScreen> createState() => _SalesScreenState();
 }
 
+enum _SalesPeriod { day, week, month }
+
 class _SalesScreenState extends State<SalesScreen> {
-  Future<void> _showLogSaleDialog() async {
-    String category = StoreCategories.generalTindahan;
-    DateTime saleDate = DateTime.now();
-    final amountCtrl = TextEditingController();
-    final notesCtrl = TextEditingController();
-    final formKey = GlobalKey<FormState>();
+  _SalesPeriod _period = _SalesPeriod.day;
+  DateTime _anchorDate = DateTime.now();
 
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
-          title: const Text('Log Daily Sale'),
-          content: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
-                  initialValue: category,
-                  decoration: const InputDecoration(labelText: 'Sales Category'),
-                  items: StoreCategories.all
-                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setModalState(() => category = v);
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: amountCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Amount (₱) *',
-                    prefixText: '₱ ',
-                  ),
-                  validator: (v) {
-                    final parsed = double.tryParse(v ?? '');
-                    if (parsed == null || parsed <= 0) {
-                      return 'Enter a valid sale amount';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: notesCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Notes (optional)',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.calendar_today_rounded),
-                  title: const Text('Sale Date'),
-                  subtitle: Text(formatDateShort(saleDate)),
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                      context: ctx,
-                      initialDate: saleDate,
-                      firstDate: DateTime(2024),
-                      lastDate: DateTime.now().add(const Duration(days: 1)),
-                    );
-                    if (picked != null) {
-                      setModalState(() => saleDate = picked);
-                    }
-                  },
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                await SalesService.instance.logDailySale(
-                  saleDate: saleDate,
-                  category: category,
-                  amount: double.parse(amountCtrl.text.trim()),
-                  notes: notesCtrl.text,
-                  recordedByName: widget.recordedByName,
-                );
-                if (ctx.mounted) Navigator.pop(ctx, true);
-              },
-              child: const Text('Save Sale'),
-            ),
-          ],
-        ),
-      ),
-    );
+  DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
-    if (saved == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Daily sale logged and synced.')),
-      );
+  DateTime get _weekStart {
+    final d = _dateOnly(_anchorDate);
+    return d.subtract(Duration(days: d.weekday - 1));
+  }
+
+  DateTime get _weekEnd => _weekStart.add(const Duration(days: 6));
+
+  bool _matchesPeriod(DateTime saleDate) {
+    final d = _dateOnly(saleDate);
+    final anchor = _dateOnly(_anchorDate);
+    switch (_period) {
+      case _SalesPeriod.day:
+        return d == anchor;
+      case _SalesPeriod.week:
+        return !d.isBefore(_weekStart) && !d.isAfter(_weekEnd);
+      case _SalesPeriod.month:
+        return d.year == anchor.year && d.month == anchor.month;
     }
   }
 
-  bool _isSameDay(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
+  String _periodTitle() {
+    switch (_period) {
+      case _SalesPeriod.day:
+        return _dateOnly(_anchorDate) == _dateOnly(DateTime.now())
+            ? "Today's Overall Sales (${formatDateShort(_anchorDate)})"
+            : 'Sales on ${formatDateShort(_anchorDate)}';
+      case _SalesPeriod.week:
+        return 'Weekly Sales (${DateFormat('MMM d').format(_weekStart)} – ${formatDateShort(_weekEnd)})';
+      case _SalesPeriod.month:
+        return 'Monthly Sales (${DateFormat('MMMM yyyy').format(_anchorDate)})';
+    }
+  }
+
+  String _pickerLabel() {
+    switch (_period) {
+      case _SalesPeriod.day:
+        return formatDateShort(_anchorDate);
+      case _SalesPeriod.week:
+        return '${DateFormat('MMM d').format(_weekStart)} – ${DateFormat('MMM d, yyyy').format(_weekEnd)}';
+      case _SalesPeriod.month:
+        return DateFormat('MMMM yyyy').format(_anchorDate);
+    }
+  }
+
+  void _stepPeriod(int delta) {
+    setState(() {
+      switch (_period) {
+        case _SalesPeriod.day:
+          _anchorDate = _anchorDate.add(Duration(days: delta));
+          break;
+        case _SalesPeriod.week:
+          _anchorDate = _anchorDate.add(Duration(days: delta * 7));
+          break;
+        case _SalesPeriod.month:
+          _anchorDate = DateTime(_anchorDate.year, _anchorDate.month + delta, 1);
+          break;
+      }
+    });
+  }
+
+  Future<void> _pickAnchorDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _anchorDate,
+      firstDate: DateTime(2024),
+      lastDate: DateTime.now().add(const Duration(days: 1)),
+    );
+    if (picked != null && mounted) {
+      setState(() => _anchorDate = picked);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
     return Scaffold(
-      body: StreamBuilder<List<DailySale>>(
-        stream: SalesService.instance.watchSales(),
+      body: StreamBuilder<List<ProductSale>>(
+        stream: ProductSalesService.instance.watchProductSales(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
-            return const StoreLoadingView(label: 'Loading daily sales…');
+            return const StoreLoadingView(label: 'Loading sales summary…');
           }
           final allSales = snapshot.data ?? [];
-          final todaySales = allSales.where((s) => _isSameDay(s.saleDate, now));
+          final filteredSales = allSales
+              .where((s) => _matchesPeriod(s.saleDate))
+              .toList();
 
-          double sumCategory(String cat) => todaySales
+          double sumCategory(String cat) => filteredSales
               .where((s) => s.category == cat)
-              .fold<double>(0, (sum, s) => sum + s.amount);
+              .fold<double>(0, (sum, s) => sum + s.totalAmount);
 
           final ice = sumCategory(StoreCategories.ice);
           final aice = sumCategory(StoreCategories.aiceIceCream);
           final tindahan = sumCategory(StoreCategories.generalTindahan);
           final overall = ice + aice + tindahan;
-          final recent = allSales.take(30).toList();
+          final totalUnits = filteredSales.fold<int>(
+            0,
+            (sum, s) => sum + s.quantity,
+          );
 
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 88),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
             children: [
+              StoreSurfaceCard(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  children: [
+                    SegmentedButton<_SalesPeriod>(
+                      segments: const [
+                        ButtonSegment(
+                          value: _SalesPeriod.day,
+                          label: Text('Day'),
+                          icon: Icon(Icons.today_rounded, size: 18),
+                        ),
+                        ButtonSegment(
+                          value: _SalesPeriod.week,
+                          label: Text('Week'),
+                          icon: Icon(Icons.date_range_rounded, size: 18),
+                        ),
+                        ButtonSegment(
+                          value: _SalesPeriod.month,
+                          label: Text('Month'),
+                          icon: Icon(Icons.calendar_month_rounded, size: 18),
+                        ),
+                      ],
+                      selected: {_period},
+                      onSelectionChanged: (s) =>
+                          setState(() => _period = s.first),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        IconButton(
+                          tooltip: 'Previous',
+                          onPressed: () => _stepPeriod(-1),
+                          icon: const Icon(Icons.chevron_left_rounded),
+                        ),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _pickAnchorDate,
+                            icon: const Icon(
+                              Icons.calendar_today_rounded,
+                              size: 16,
+                            ),
+                            label: Text(_pickerLabel()),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Next',
+                          onPressed: () => _stepPeriod(1),
+                          icon: const Icon(Icons.chevron_right_rounded),
+                        ),
+                        TextButton(
+                          onPressed: () =>
+                              setState(() => _anchorDate = DateTime.now()),
+                          child: const Text('Today'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
               StoreSurfaceCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      "Today's Sales (${formatDateShort(now)})",
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _periodTitle(),
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        StoreStatusPill(
+                          label: '$totalUnits pcs sold',
+                          foreground: AppColors.info,
+                          background: AppColors.infoSoft,
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 8),
                     Text(
                       formatPeso(overall),
                       style: const TextStyle(
-                        fontSize: 28,
+                        fontSize: 32,
                         fontWeight: FontWeight.w800,
                         color: AppColors.primary,
                       ),
@@ -184,53 +233,9 @@ class _SalesScreenState extends State<SalesScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
-              const Text(
-                'Recent Sales Entries',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 10),
-              if (allSales.isEmpty)
-                const StoreEmptyState(
-                  icon: Icons.point_of_sale_rounded,
-                  title: 'No sales logged yet',
-                  subtitle:
-                      'Tap "Log Sale" below to record ICE, Aice Ice Cream, or General Tindahan sales.',
-                )
-              else
-                StoreSurfaceCard(
-                  padding: EdgeInsets.zero,
-                  child: StoreDataTable(
-                    columns: const ['Date', 'Category', 'Notes', 'Amount'],
-                    numericColumns: const {3},
-                    rows: [
-                      for (final sale in recent)
-                        [
-                          Text(formatDateShort(sale.saleDate)),
-                          Text(
-                            sale.category,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          Text(sale.notes.isEmpty ? '—' : sale.notes),
-                          Text(
-                            formatPeso(sale.amount),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.success,
-                            ),
-                          ),
-                        ],
-                    ],
-                  ),
-                ),
             ],
           );
         },
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showLogSaleDialog,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Log Sale'),
       ),
     );
   }

@@ -18,6 +18,18 @@ class InventoryService {
         );
   }
 
+  Future<List<Product>> fetchProducts() async {
+    final rows = await _db
+        .from('products')
+        .select()
+        .eq('active', true)
+        .order('name', ascending: true);
+    return (rows as List<dynamic>)
+        .cast<Map<String, dynamic>>()
+        .map(Product.fromJson)
+        .toList();
+  }
+
   Future<void> upsertProduct({
     String? id,
     required String name,

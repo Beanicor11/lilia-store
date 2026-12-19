@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'models/customer.dart';
-import 'models/daily_sale.dart';
 import 'models/product.dart';
+import 'models/product_sale.dart';
 import 'models/store_profile.dart';
 import 'screens/inventory_screen.dart';
 import 'screens/sales_screen.dart';
+import 'screens/sold_today_screen.dart';
 import 'screens/utang_screen.dart';
 import 'services/inventory_service.dart';
-import 'services/sales_service.dart';
+import 'services/product_sales_service.dart';
 import 'services/utang_service.dart';
 import 'theme/app_colors.dart';
 import 'theme/app_theme_controller.dart';
@@ -35,6 +36,7 @@ class _HomePageState extends State<HomePage> {
       ),
       UtangScreen(recordedByName: widget.profile.fullName),
       const InventoryScreen(),
+      SoldTodayScreen(recordedByName: widget.profile.fullName),
       SalesScreen(recordedByName: widget.profile.fullName),
     ];
 
@@ -83,6 +85,11 @@ class _HomePageState extends State<HomePage> {
             icon: Icon(Icons.inventory_2_outlined),
             selectedIcon: Icon(Icons.inventory_2_rounded),
             label: 'Inventory',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.shopping_bag_outlined),
+            selectedIcon: Icon(Icons.shopping_bag_rounded),
+            label: 'Sold Today',
           ),
           NavigationDestination(
             icon: Icon(Icons.point_of_sale_outlined),
@@ -153,14 +160,14 @@ class _OverviewTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        StreamBuilder<List<DailySale>>(
-          stream: SalesService.instance.watchSales(),
+        StreamBuilder<List<ProductSale>>(
+          stream: ProductSalesService.instance.watchProductSales(),
           builder: (context, snapshot) {
             final sales = snapshot.data ?? [];
             final todaySales = sales.where((s) => _isSameDay(s.saleDate, now));
             final totalToday = todaySales.fold<double>(
               0,
-              (sum, s) => sum + s.amount,
+              (sum, s) => sum + s.totalAmount,
             );
 
             return StoreSurfaceCard(
@@ -198,7 +205,7 @@ class _OverviewTab extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    'Tap to log ICE, Aice, or Tindahan sales →',
+                    'Tap to view or record products sold today →',
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
                   ),
                 ],

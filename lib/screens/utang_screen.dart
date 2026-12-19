@@ -181,97 +181,76 @@ class _UtangScreenState extends State<UtangScreen> {
                   );
                 }
 
-                return ListView.separated(
+                return ListView(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final customer = filtered[index];
-                    return StoreSurfaceCard(
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => CustomerDetailScreen(
-                            customer: customer,
-                            recordedByName: widget.recordedByName,
-                          ),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            backgroundColor: customer.hasActiveUtang
-                                ? AppColors.warningSoft
-                                : AppColors.successSoft,
-                            child: Text(
-                              customer.name.isNotEmpty
-                                  ? customer.name[0].toUpperCase()
-                                  : '?',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: customer.hasActiveUtang
-                                    ? AppColors.warning
-                                    : AppColors.success,
+                  children: [
+                    StoreSurfaceCard(
+                      padding: EdgeInsets.zero,
+                      child: StoreDataTable(
+                        columns: const [
+                          'Customer Name',
+                          'Phone',
+                          'Last Activity',
+                          'Balance',
+                          'Status',
+                        ],
+                        numericColumns: const {3},
+                        onRowTap: (i) {
+                          final customer = filtered[i];
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => CustomerDetailScreen(
+                                customer: customer,
+                                recordedByName: widget.recordedByName,
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  customer.name,
-                                  style: const TextStyle(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                          );
+                        },
+                        rows: [
+                          for (final customer in filtered)
+                            [
+                              Text(
+                                customer.name,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  customer.lastTransactionAt != null
-                                      ? 'Last activity: ${formatDateShort(customer.lastTransactionAt!)}'
-                                      : 'No transactions yet',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
+                              ),
+                              Text(
+                                customer.phone.isEmpty ? '—' : customer.phone,
+                              ),
+                              Text(
+                                customer.lastTransactionAt != null
+                                    ? formatDateShort(
+                                        customer.lastTransactionAt!,
+                                      )
+                                    : 'No transactions',
+                              ),
                               Text(
                                 formatPeso(customer.totalBalance),
                                 style: TextStyle(
-                                  fontSize: 16,
                                   fontWeight: FontWeight.w800,
                                   color: customer.hasActiveUtang
                                       ? AppColors.error
                                       : AppColors.success,
                                 ),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                customer.hasActiveUtang ? 'Owed' : 'Settled',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                                ),
+                              StoreStatusPill(
+                                label: customer.hasActiveUtang
+                                    ? 'Owed'
+                                    : 'Settled',
+                                foreground: customer.hasActiveUtang
+                                    ? AppColors.error
+                                    : AppColors.success,
+                                background: customer.hasActiveUtang
+                                    ? AppColors.errorSoft
+                                    : AppColors.successSoft,
                               ),
                             ],
-                          ),
                         ],
                       ),
-                    );
-                  },
+                    ),
+                  ],
                 );
               },
             ),
