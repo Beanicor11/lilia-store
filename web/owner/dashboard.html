@@ -59,8 +59,8 @@
           <div class="ax-stat-hint" id="kpiTodayDate">—</div>
         </div>
         <div class="ax-stat-item">
-          <div class="ax-stat-lbl">Ice Cream Container Sales</div>
-          <div class="ax-stat-num" id="kpiIceCreamContainer">₱0.00</div>
+          <div class="ax-stat-lbl">ICE Sales</div>
+          <div class="ax-stat-num" id="kpiIceSales">₱0.00</div>
           <div class="ax-stat-hint">Today</div>
         </div>
         <div class="ax-stat-item">
@@ -195,22 +195,22 @@
           .reduce(function (acc, s) { return acc + Number(s.amount || 0); }, 0);
       }
 
-      var icc = sumCat(todaySales, 'Ice Cream Container');
+      var ice = sumCat(todaySales, 'ICE');
       var aice = sumCat(todaySales, 'Aice Ice Cream');
       var tindahan = sumCat(todaySales, 'General Tindahan');
-      var overall = icc + aice + tindahan;
+      var overall = ice + aice + tindahan;
 
       document.getElementById('kpiTotalSales').textContent = window.formatPeso(overall);
-      document.getElementById('kpiIceCreamContainer').textContent = window.formatPeso(icc);
+      document.getElementById('kpiIceSales').textContent = window.formatPeso(ice);
       document.getElementById('kpiAiceSales').textContent = window.formatPeso(aice);
       document.getElementById('kpiTindahanSales').textContent = window.formatPeso(tindahan);
 
-      renderCharts(sales, today, icc, aice, tindahan);
+      renderCharts(sales, today, ice, aice, tindahan);
       renderAlerts(products, today);
       finishPageLoading();
     }
 
-    function renderCharts(sales, today, icc, aice, tindahan) {
+    function renderCharts(sales, today, ice, aice, tindahan) {
       var labels = [];
       var dayKeys = [];
       for (var i = 6; i >= 0; i--) {
@@ -235,7 +235,7 @@
         data: {
           labels: labels,
           datasets: [
-            { label: 'Ice Cream Container', data: seriesFor('Ice Cream Container'), backgroundColor: '#dc2626', borderRadius: 6 },
+            { label: 'ICE', data: seriesFor('ICE'), backgroundColor: '#dc2626', borderRadius: 6 },
             { label: 'Aice Ice Cream', data: seriesFor('Aice Ice Cream'), backgroundColor: '#f59e0b', borderRadius: 6 },
             { label: 'General Tindahan', data: seriesFor('General Tindahan'), backgroundColor: '#0284c7', borderRadius: 6 },
           ],
@@ -252,9 +252,9 @@
       mixChart = new Chart(mixCtx, {
         type: 'doughnut',
         data: {
-          labels: ['Ice Cream Container', 'Aice Ice Cream', 'General Tindahan'],
+          labels: ['ICE', 'Aice Ice Cream', 'General Tindahan'],
           datasets: [{
-            data: [icc, aice, tindahan],
+            data: [ice, aice, tindahan],
             backgroundColor: ['#dc2626', '#f59e0b', '#0284c7'],
           }],
         },

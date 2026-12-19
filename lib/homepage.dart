@@ -198,7 +198,7 @@ class _OverviewTab extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    'Tap to log Ice Cream Container, Aice, or Tindahan sales →',
+                    'Tap to log ICE, Aice, or Tindahan sales →',
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
                   ),
                 ],

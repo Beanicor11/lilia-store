@@ -196,3 +196,72 @@ class StoreEmptyState extends StatelessWidget {
     );
   }
 }
+
+/// Clean, scrollable table used across the manager app.
+class StoreDataTable extends StatelessWidget {
+  const StoreDataTable({
+    super.key,
+    required this.columns,
+    required this.rows,
+    this.numericColumns = const {},
+    this.onRowTap,
+  });
+
+  final List<String> columns;
+  final List<List<Widget>> rows;
+  final Set<int> numericColumns;
+  final void Function(int index)? onRowTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: MediaQuery.of(context).size.width - 34,
+          ),
+          child: DataTable(
+            showCheckboxColumn: false,
+            headingRowHeight: 44,
+            dataRowMinHeight: 48,
+            dataRowMaxHeight: 64,
+            columnSpacing: 22,
+            horizontalMargin: 16,
+            dividerThickness: 0.8,
+            headingRowColor: WidgetStatePropertyAll(
+              theme.colorScheme.surfaceContainerHighest,
+            ),
+            headingTextStyle: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: theme.colorScheme.onSurfaceVariant,
+              letterSpacing: .4,
+            ),
+            dataTextStyle: TextStyle(
+              fontSize: 13.5,
+              color: theme.colorScheme.onSurface,
+            ),
+            columns: [
+              for (var i = 0; i < columns.length; i++)
+                DataColumn(
+                  label: Text(columns[i].toUpperCase()),
+                  numeric: numericColumns.contains(i),
+                ),
+            ],
+            rows: [
+              for (var r = 0; r < rows.length; r++)
+                DataRow(
+                  onSelectChanged:
+                      onRowTap == null ? null : (_) => onRowTap!(r),
+                  cells: [for (final cell in rows[r]) DataCell(cell)],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

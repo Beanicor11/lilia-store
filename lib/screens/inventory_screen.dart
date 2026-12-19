@@ -43,7 +43,16 @@ class _InventoryScreenState extends State<InventoryScreen> {
     final thresholdCtrl = TextEditingController(
       text: (existing?.lowStockThreshold ?? 5).toString(),
     );
-    String category = existing?.category ?? StoreCategories.generalTindahan;
+    String category =
+        existing?.category ??
+        (_selectedCategory != 'All'
+            ? _selectedCategory
+            : StoreCategories.generalTindahan);
+    if (existing == null &&
+        category == StoreCategories.ice &&
+        nameCtrl.text.isEmpty) {
+      nameCtrl.text = 'Ice';
+    }
     DateTime? expirationDate = existing?.expirationDate;
     final formKey = GlobalKey<FormState>();
 
@@ -52,193 +61,251 @@ class _InventoryScreenState extends State<InventoryScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            MediaQuery.of(ctx).viewInsets.bottom + 16,
-          ),
-          child: SingleChildScrollView(
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    existing == null ? 'Add New Product' : 'Edit Product',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
+        builder: (ctx, setModalState) {
+          final isIce = category == StoreCategories.ice;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              MediaQuery.of(ctx).viewInsets.bottom + 16,
+            ),
+            child: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      existing == null ? 'Add New Product' : 'Edit Product',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'Product Name *'),
-                    validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'Product name is required'
-                        : null,
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: category,
-                    decoration: const InputDecoration(labelText: 'Category'),
-                    items: StoreCategories.all
-                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) setModalState(() => category = v);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: bundleUnitCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Bundle Unit (pack/box/case)',
-                          ),
-                        ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: nameCtrl,
+                      decoration: InputDecoration(
+                        labelText: isIce ? 'Ice Name *' : 'Product Name *',
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextFormField(
-                          controller: bundleSizeCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Pieces per Bundle *',
-                          ),
-                          validator: (v) {
-                            final n = int.tryParse(v ?? '');
-                            if (n == null || n < 1) return 'Min 1';
-                            return null;
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: costCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: 'Actual/Cost Price (₱) *',
-                          ),
-                          validator: (v) => double.tryParse(v ?? '') == null
-                              ? 'Invalid price'
-                              : null,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextFormField(
-                          controller: sellingCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: 'Retail/Selling Price (₱) *',
-                          ),
-                          validator: (v) => double.tryParse(v ?? '') == null
-                              ? 'Invalid price'
-                              : null,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: stockCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Current Stock (pcs) *',
-                          ),
-                          validator: (v) => int.tryParse(v ?? '') == null
-                              ? 'Invalid number'
-                              : null,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextFormField(
-                          controller: thresholdCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Low-Stock Alert At',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.event_outlined),
-                    title: const Text('Expiration Date (optional)'),
-                    subtitle: Text(
-                      expirationDate != null
-                          ? formatDateShort(expirationDate!)
-                          : 'None set',
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? 'Product name is required'
+                          : null,
                     ),
-                    trailing: expirationDate != null
-                        ? IconButton(
-                            icon: const Icon(Icons.clear_rounded),
-                            onPressed: () =>
-                                setModalState(() => expirationDate = null),
-                          )
-                        : null,
-                    onTap: () async {
-                      final picked = await showDatePicker(
-                        context: ctx,
-                        initialDate:
-                            expirationDate ??
-                            DateTime.now().add(const Duration(days: 30)),
-                        firstDate: DateTime(2024),
-                        lastDate: DateTime(2035),
-                      );
-                      if (picked != null) {
-                        setModalState(() => expirationDate = picked);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  FilledButton(
-                    onPressed: () async {
-                      if (!formKey.currentState!.validate()) return;
-                      await InventoryService.instance.upsertProduct(
-                        id: existing?.id,
-                        name: nameCtrl.text,
-                        sku: skuCtrl.text,
-                        category: category,
-                        bundleUnit: bundleUnitCtrl.text,
-                        bundleSize: int.parse(bundleSizeCtrl.text.trim()),
-                        costPrice: double.parse(costCtrl.text.trim()),
-                        sellingPrice: double.parse(sellingCtrl.text.trim()),
-                        stockQuantity: int.parse(stockCtrl.text.trim()),
-                        lowStockThreshold:
-                            int.tryParse(thresholdCtrl.text.trim()) ?? 5,
-                        expirationDate: expirationDate,
-                      );
-                      if (ctx.mounted) Navigator.pop(ctx, true);
-                    },
-                    child: Text(existing == null ? 'Add Product' : 'Save Changes'),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: category,
+                      decoration: const InputDecoration(labelText: 'Category'),
+                      items: StoreCategories.all
+                          .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          setModalState(() {
+                            category = v;
+                            if (existing == null &&
+                                v == StoreCategories.ice &&
+                                nameCtrl.text.trim().isEmpty) {
+                              nameCtrl.text = 'Ice';
+                            }
+                          });
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    if (isIce) ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: sellingCtrl,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: const InputDecoration(
+                                labelText: 'Price (₱) *',
+                              ),
+                              validator: (v) => double.tryParse(v ?? '') == null
+                                  ? 'Invalid price'
+                                  : null,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextFormField(
+                              controller: stockCtrl,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Number of Ice Made *',
+                              ),
+                              validator: (v) => int.tryParse(v ?? '') == null
+                                  ? 'Invalid number'
+                                  : null,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ] else ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: bundleUnitCtrl,
+                              decoration: const InputDecoration(
+                                labelText: 'Bundle Unit (pack/box/case)',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextFormField(
+                              controller: bundleSizeCtrl,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Pieces per Bundle *',
+                              ),
+                              validator: (v) {
+                                final n = int.tryParse(v ?? '');
+                                if (n == null || n < 1) return 'Min 1';
+                                return null;
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: costCtrl,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: const InputDecoration(
+                                labelText: 'Actual/Cost Price (₱) *',
+                              ),
+                              validator: (v) => double.tryParse(v ?? '') == null
+                                  ? 'Invalid price'
+                                  : null,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextFormField(
+                              controller: sellingCtrl,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: const InputDecoration(
+                                labelText: 'Retail/Selling Price (₱) *',
+                              ),
+                              validator: (v) => double.tryParse(v ?? '') == null
+                                  ? 'Invalid price'
+                                  : null,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: stockCtrl,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Current Stock (pcs) *',
+                              ),
+                              validator: (v) => int.tryParse(v ?? '') == null
+                                  ? 'Invalid number'
+                                  : null,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextFormField(
+                              controller: thresholdCtrl,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Low-Stock Alert At',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.event_outlined),
+                        title: const Text('Expiration Date (optional)'),
+                        subtitle: Text(
+                          expirationDate != null
+                              ? formatDateShort(expirationDate!)
+                              : 'None set',
+                        ),
+                        trailing: expirationDate != null
+                            ? IconButton(
+                                icon: const Icon(Icons.clear_rounded),
+                                onPressed: () =>
+                                    setModalState(() => expirationDate = null),
+                              )
+                            : null,
+                        onTap: () async {
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            initialDate:
+                                expirationDate ??
+                                DateTime.now().add(const Duration(days: 30)),
+                            firstDate: DateTime(2024),
+                            lastDate: DateTime(2035),
+                          );
+                          if (picked != null) {
+                            setModalState(() => expirationDate = picked);
+                          }
+                        },
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    FilledButton(
+                      onPressed: () async {
+                        if (!formKey.currentState!.validate()) return;
+                        await InventoryService.instance.upsertProduct(
+                          id: existing?.id,
+                          name: nameCtrl.text,
+                          sku: skuCtrl.text,
+                          category: category,
+                          bundleUnit: isIce ? 'piece' : bundleUnitCtrl.text,
+                          bundleSize: isIce
+                              ? 1
+                              : int.parse(bundleSizeCtrl.text.trim()),
+                          costPrice: isIce
+                              ? 0.0
+                              : double.parse(costCtrl.text.trim()),
+                          sellingPrice: double.parse(sellingCtrl.text.trim()),
+                          stockQuantity: int.parse(stockCtrl.text.trim()),
+                          lowStockThreshold: isIce
+                              ? 0
+                              : (int.tryParse(thresholdCtrl.text.trim()) ?? 5),
+                          expirationDate: isIce ? null : expirationDate,
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx, true);
+                      },
+                      child: Text(
+                        existing == null ? 'Add Product' : 'Save Changes',
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
 
@@ -326,110 +393,104 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   );
                 }
 
-                return ListView.separated(
+                return ListView(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 88),
-                  itemCount: products.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final p = products[index];
-                    return StoreSurfaceCard(
-                      onTap: () => _showProductModal(existing: p),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  p.name,
-                                  style: const TextStyle(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                  children: [
+                    StoreSurfaceCard(
+                      padding: EdgeInsets.zero,
+                      child: StoreDataTable(
+                        columns: const [
+                          'Product',
+                          'Category',
+                          'Bundle',
+                          'Cost',
+                          'Retail',
+                          'Stock',
+                          'Expiry',
+                          'Adjust',
+                        ],
+                        numericColumns: const {3, 4, 5},
+                        onRowTap: (i) => _showProductModal(existing: products[i]),
+                        rows: [
+                          for (final p in products)
+                            [
+                              Text(
+                                p.name,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
+                              Text(p.category),
+                              Text('${p.bundleUnit} (${p.bundleSize} pcs)'),
+                              Text(formatPeso(p.costPrice)),
                               Text(
                                 formatPeso(p.sellingPrice),
                                 style: const TextStyle(
-                                  fontSize: 16,
                                   fontWeight: FontWeight.w800,
                                   color: AppColors.primary,
                                 ),
                               ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${p.category} • ${p.bundleUnit} of ${p.bundleSize} pcs • Cost: ${formatPeso(p.costPrice)}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              StoreStatusPill(
-                                label: 'Stock: ${p.stockQuantity} pcs',
-                                foreground: p.isLowStock
-                                    ? AppColors.error
-                                    : AppColors.success,
-                                background: p.isLowStock
-                                    ? AppColors.errorSoft
-                                    : AppColors.successSoft,
-                              ),
-                              if (p.isExpired)
-                                const StoreStatusPill(
-                                  label: 'EXPIRED',
-                                  foreground: AppColors.error,
-                                  background: AppColors.errorSoft,
-                                )
-                              else if (p.isExpiringSoon)
-                                StoreStatusPill(
-                                  label:
-                                      'Exp: ${formatDateShort(p.expirationDate!)}',
-                                  foreground: AppColors.warning,
-                                  background: AppColors.warningSoft,
+                              Text(
+                                '${p.stockQuantity}',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  color: p.isLowStock
+                                      ? AppColors.error
+                                      : AppColors.success,
                                 ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              OutlinedButton(
-                                onPressed: () => InventoryService.instance
-                                    .adjustStock(product: p, delta: -1),
-                                child: const Text('-1'),
                               ),
-                              const SizedBox(width: 8),
-                              OutlinedButton(
-                                onPressed: () => InventoryService.instance
-                                    .adjustStock(product: p, delta: 1),
-                                child: const Text('+1'),
-                              ),
-                              if (p.bundleSize > 1) ...[
-                                const SizedBox(width: 8),
-                                FilledButton.tonal(
-                                  onPressed: () =>
-                                      InventoryService.instance.adjustStock(
-                                        product: p,
-                                        delta: p.bundleSize,
-                                        reason: 'bundle_restock',
+                              p.expirationDate == null
+                                  ? const Text('—')
+                                  : Text(
+                                      p.isExpired
+                                          ? 'EXPIRED'
+                                          : formatDateShort(p.expirationDate!),
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: (p.isExpired || p.isExpiringSoon)
+                                            ? AppColors.warning
+                                            : null,
                                       ),
-                                  child: Text('+1 ${p.bundleUnit} (${p.bundleSize})'),
-                                ),
-                              ],
+                                    ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: '-1',
+                                    visualDensity: VisualDensity.compact,
+                                    icon: const Icon(Icons.remove_circle_outline),
+                                    onPressed: () => InventoryService.instance
+                                        .adjustStock(product: p, delta: -1),
+                                  ),
+                                  IconButton(
+                                    tooltip: '+1',
+                                    visualDensity: VisualDensity.compact,
+                                    icon: const Icon(Icons.add_circle_outline),
+                                    onPressed: () => InventoryService.instance
+                                        .adjustStock(product: p, delta: 1),
+                                  ),
+                                  if (p.bundleSize > 1)
+                                    IconButton(
+                                      tooltip:
+                                          '+1 ${p.bundleUnit} (${p.bundleSize})',
+                                      visualDensity: VisualDensity.compact,
+                                      icon: const Icon(
+                                        Icons.inventory_2_outlined,
+                                      ),
+                                      onPressed: () =>
+                                          InventoryService.instance.adjustStock(
+                                            product: p,
+                                            delta: p.bundleSize,
+                                            reason: 'bundle_restock',
+                                          ),
+                                    ),
+                                ],
+                              ),
                             ],
-                          ),
                         ],
                       ),
-                    );
-                  },
+                    ),
+                  ],
                 );
               },
             ),

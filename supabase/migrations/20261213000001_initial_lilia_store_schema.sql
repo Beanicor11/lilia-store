@@ -350,13 +350,17 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated, service_
 -- 6. Enable Supabase Realtime for Live Sync (Mobile App <-> Web Portal)
 -- ----------------------------------------------------------------------------
 DO $$
+DECLARE t TEXT;
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
-    ALTER PUBLICATION supabase_realtime ADD TABLE public.customers;
-    ALTER PUBLICATION supabase_realtime ADD TABLE public.utang_transactions;
-    ALTER PUBLICATION supabase_realtime ADD TABLE public.products;
-    ALTER PUBLICATION supabase_realtime ADD TABLE public.daily_sales;
+    FOREACH t IN ARRAY ARRAY['customers', 'utang_transactions', 'products', 'daily_sales']
+    LOOP
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_publication_tables
+        WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = t
+      ) THEN
+        EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I', t);
+      END IF;
+    END LOOP;
   END IF;
-EXCEPTION
-  WHEN duplicate_object THEN NULL;
 END $$;

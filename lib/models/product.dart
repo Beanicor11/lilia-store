@@ -1,13 +1,9 @@
 abstract final class StoreCategories {
-  static const iceCreamContainer = 'Ice Cream Container';
+  static const ice = 'ICE';
   static const aiceIceCream = 'Aice Ice Cream';
   static const generalTindahan = 'General Tindahan';
 
-  static const all = <String>[
-    iceCreamContainer,
-    aiceIceCream,
-    generalTindahan,
-  ];
+  static const all = <String>[ice, aiceIceCream, generalTindahan];
 }
 
 class Product {

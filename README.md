@@ -7,9 +7,9 @@ A real-time store management platform for **Lilia Store**, structured after the 
 - **`lib/`** — Flutter Mobile App (Store Manager)
   - **Utang (Credit) Tracker**: Add customers, fast search, record utang items/amounts with dates, record partial payments/settlements, and view auto-calculated running balances.
   - **Inventory & Bundle Management**: Add/edit products, define bundle units & sizes (pack, box, case, container), record actual/cost price and retail/selling price, adjust stock levels (`-1`, `+1`, `+1 bundle`), and track expiration dates.
-  - **Daily Sales Entry**: Log daily sales categorized into **Ice Cream Container**, **Aice Ice Cream**, and **General Tindahan**.
+  - **Daily Sales Entry**: Log daily sales categorized into **ICE** and **General Tindahan**.
 - **`web/`** — Static Web Portal (Store Owner, Vercel-ready)
-  - **Dashboard & KPIs** (`web/owner/dashboard.html`): Today's Total Overall Sales, breakdown by Ice Cream Container, Aice Ice Cream, and General Tindahan, interactive 7-day trend & category mix charts (Chart.js), **Expiration Alerts** (≤ 14 days / expired), and **Low-Stock Alerts**.
+  - **Dashboard & KPIs** (`web/owner/dashboard.html`): Today's Total Overall Sales, breakdown by ICE and General Tindahan, interactive 7-day trend & category mix charts (Chart.js), **Expiration Alerts** (≤ 14 days / expired), and **Low-Stock Alerts**.
   - **Inventory & Bundles** (`web/owner/inventory.html`): Full product catalog with bundle sizes, cost/retail pricing, and live stock status.
   - **Utang Directory** (`web/owner/utang.html`): Customers with active utang, total balance owed, and full transaction history modal.
   - **Downloadable Reports** (`web/owner/reports.html`): Export Sales, Inventory, and Utang reports to **CSV** (UTF-8 BOM) or **PDF** (jsPDF).

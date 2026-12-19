@@ -140,12 +140,11 @@ class _SalesScreenState extends State<SalesScreen> {
               .where((s) => s.category == cat)
               .fold<double>(0, (sum, s) => sum + s.amount);
 
-          final iceCreamContainer = sumCategory(
-            StoreCategories.iceCreamContainer,
-          );
+          final ice = sumCategory(StoreCategories.ice);
           final aice = sumCategory(StoreCategories.aiceIceCream);
           final tindahan = sumCategory(StoreCategories.generalTindahan);
-          final overall = iceCreamContainer + aice + tindahan;
+          final overall = ice + aice + tindahan;
+          final recent = allSales.take(30).toList();
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 88),
@@ -155,7 +154,7 @@ class _SalesScreenState extends State<SalesScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "Today's Sales Breakdown (${formatDateShort(now)})",
+                      "Today's Sales (${formatDateShort(now)})",
                       style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
@@ -171,10 +170,7 @@ class _SalesScreenState extends State<SalesScreen> {
                       ),
                     ),
                     const Divider(height: 22),
-                    _BreakdownRow(
-                      label: StoreCategories.iceCreamContainer,
-                      amount: iceCreamContainer,
-                    ),
+                    _BreakdownRow(label: StoreCategories.ice, amount: ice),
                     const SizedBox(height: 6),
                     _BreakdownRow(
                       label: StoreCategories.aiceIceCream,
@@ -199,53 +195,32 @@ class _SalesScreenState extends State<SalesScreen> {
                   icon: Icons.point_of_sale_rounded,
                   title: 'No sales logged yet',
                   subtitle:
-                      'Tap "Log Sale" below to record Ice Cream Container, Aice Ice Cream, or General Tindahan sales.',
+                      'Tap "Log Sale" below to record ICE, Aice Ice Cream, or General Tindahan sales.',
                 )
               else
-                ...allSales.take(30).map(
-                  (sale) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: StoreSurfaceCard(
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  sale.category,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  [
-                                    formatDateShort(sale.saleDate),
-                                    if (sale.notes.isNotEmpty) sale.notes,
-                                  ].join(' • '),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
+                StoreSurfaceCard(
+                  padding: EdgeInsets.zero,
+                  child: StoreDataTable(
+                    columns: const ['Date', 'Category', 'Notes', 'Amount'],
+                    numericColumns: const {3},
+                    rows: [
+                      for (final sale in recent)
+                        [
+                          Text(formatDateShort(sale.saleDate)),
+                          Text(
+                            sale.category,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
+                          Text(sale.notes.isEmpty ? '—' : sale.notes),
                           Text(
                             formatPeso(sale.amount),
                             style: const TextStyle(
-                              fontSize: 15.5,
                               fontWeight: FontWeight.w800,
                               color: AppColors.success,
                             ),
                           ),
                         ],
-                      ),
-                    ),
+                    ],
                   ),
                 ),
             ],
