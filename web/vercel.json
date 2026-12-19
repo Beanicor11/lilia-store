@@ -21,5 +21,12 @@
         }
       ]
     }
+  ],
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/owner/login.html",
+      "permanent": false
+    }
   ]
 }
